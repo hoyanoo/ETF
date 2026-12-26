@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ETF 股息試算器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            alabaster: '#F8F7F4',
+            slateMidnight: '#0F172A',
+            amberAccent: '#B45309',
+            amberSoft: '#FEF3C7',
+            amberBorder: '#FDE68A',
+            warmBorder: '#E5E2DC',
+            warmMuted: '#64748B'
+          },
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F8F7F4;
+      color: #0F172A;
+      font-family: 'Inter', 'Noto Sans TC', system-ui, sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F8F7F4;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    /* Remove default number input spinner for cleaner look while keeping functionality */
+    input[type='number']::-webkit-inner-spin-button,
+    input[type='number']::-webkit-outer-spin-button {
+      opacity: 0.45;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-200 selection:text-slate-900">
+  <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+    <!-- Header Section -->
+    <header class="mb-7">
+      <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#0F172A]">
+        ETF 股息試算器
+      </h1>
+      <p class="mt-1.5 text-sm sm:text-base text-slate-500">
+        試算每月預估配息與持股資產分佈
+      </p>
+    </header>
+
+    <!-- Top Quick Conversion Bar -->
+    <section
+      aria-label="快速換算工具列"
+      class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 mb-6"
+    >
+      <div class="relative flex-1">
+        <select
+          id="unitModeSelect"
+          class="w-full appearance-none bg-white border border-[#E5E2DC] rounded-xl px-4 py-3 pr-11 text-sm sm:text-base font-medium text-[#0F172A] shadow-sm focus:outline-none focus:ring-2 focus:ring-[#B45309]/25 focus:border-[#B45309] transition"
+        >
+          <option value="quarter">每張季配息 (÷3 變月均)</option>
+          <option value="share_month">每股月配息 (×1000 變每張)</option>
+          <option value="share_quarter">每股季配息 (×1000 ÷3 變月均)</option>
+          <option value="year">每張年配息 (÷12 變月均)</option>
+        </select>
+        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+      </div>
+
+      <button
+        id="openConvertModalBtn"
+        type="button"
+        class="inline-flex items-center justify-center gap-2 bg-[#0F172A] hover:bg-[#1E293B] active:scale-[0.99] text-white font-semibold text-sm sm:text-base px-6 py-3 rounded-xl shadow-sm transition whitespace-nowrap"
+      >
+        <span>填入該檔月均</span>
+        <span aria-hidden="true">→</span>
+      </button>
+    </section>
+
+    <!-- Main Card -->
+    <main class="bg-white border border-[#E5E2DC] rounded-2xl shadow-[0_6px_28px_rgba(15,23,42,0.04)] overflow-hidden">
+      <!-- Action Toolbar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-[#E5E2DC]/80 bg-white">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            id="addRowBtn"
+            type="button"
+            class="inline-flex items-center gap-1.5 bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-sm transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>新增 ETF</span>
+          </button>
+
+          <button
+            id="exportCsvBtn"
+            type="button"
+            class="inline-flex items-center gap-1.5 bg-white hover:bg-[#F8F7F4] text-[#0F172A] border border-[#E5E2DC] text-sm font-medium px-4 py-2.5 rounded-xl transition"
+          >
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            <span>匯出 CSV</span>
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button
+            id="zeroValuesBtn"
+            type="button"
+            class="inline-flex items-center gap-1.5 bg-white hover:bg-[#F8F7F4] text-[#0F172A] border border-[#E5E2DC] text-sm font-medium px-4 py-2.5 rounded-xl transition"
+          >
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+            <span>歸零所有數值</span>
+          </button>
+
+          <button
+            id="restoreDefaultBtn"
+            type="button"
+            class="inline-flex items-center gap-1.5 bg-white hover:bg-[#FEF3C7]/60 text-[#B45309] border border-[#FDE68A] text-sm font-medium px-4 py-2.5 rounded-xl transition"
+          >
+            <span>還原預設清單</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary Banner (Only Total Monthly Dividend, NO total shares count) -->
+      <div class="px-4 sm:px-6 pt-5 pb-2">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-[#F8F7F4] border border-[#E5E2DC] rounded-xl px-5 py-3.5">
+          <div class="text-sm font-medium text-slate-600">
+            <span class="text-[#0F172A] font-semibold">預估總月配息</span>
+            <span class="ml-1.5 text-slate-400 font-normal">Total Estimated Monthly Dividend:</span>
+          </div>
+          <div
+            id="totalMonthlyDividend"
+            class="text-2xl sm:text-2xl font-bold text-[#0F172A] tabular-nums tracking-tight"
+          >
+            $0
+          </div>
+        </div>
+      </div>
+
+      <!-- ETF Table (NO Percentage Share Column) -->
+      <div class="overflow-x-auto px-4 sm:px-6 pb-6 pt-3">
+        <table class="w-full min-w-[620px] border-collapse">
+          <thead>
+            <tr class="border-b border-[#E5E2DC] text-xs font-semibold tracking-wide text-slate-500">
+              <th class="text-left py-3 pr-4 w-[18%]">ETF 代號</th>
+              <th class="text-right py-3 px-3 w-[32%]">每張平均月配息 (元)</th>
+              <th class="text-right py-3 px-3 w-[24%]">張數</th>
+              <th class="text-right py-3 px-3 w-[20%]">預估月配息 (元)</th>
+              <th class="text-center py-3 pl-2 w-[6%]" aria-label="操作"></th>
+            </tr>
+          </thead>
+          <tbody id="etfTableBody" class="divide-y divide-[#E5E2DC]/70">
+            <!-- Rows injected via JS -->
+          </tbody>
+        </table>
+
+        <!-- Empty State -->
+        <div id="emptyState" class="hidden py-12 text-center">
+          <p class="text-slate-500 text-sm mb-3">目前清單中沒有 ETF 項目</p>
+          <button
+            id="emptyAddBtn"
+            type="button"
+            class="inline-flex items-center gap-1.5 bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-medium px-4 py-2 rounded-xl transition"
+          >
+            + 新增第一檔 ETF
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer Note -->
+    <footer class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400 px-1">
+      <p>所有修改會自動儲存於您的瀏覽器（localStorage），不需手動存檔。</p>
+      <p id="statusToast" class="text-[#B45309] font-medium h-4 transition-opacity duration-300 opacity-0"></p>
+    </footer>
+  </div>
+
+  <!-- Quick Unit Conversion Modal -->
+  <div
+    id="convertModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="convertModalTitle"
+  >
+    <div class="w-full max-w-md bg-white border border-[#E5E2DC] rounded-2xl shadow-xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-[#E5E2DC]">
+        <h2 id="convertModalTitle" class="text-base font-bold text-[#0F172A]">
+          快速換算並填入月均配息
+        </h2>
+        <button
+          id="closeConvertModalBtn"
+          type="button"
+          class="text-slate-400 hover:text-[#0F172A] p-1 rounded-lg transition"
+          aria-label="關閉"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div>
+          <label for="modalTargetEtf" class="block text-xs font-semibold text-slate-600 mb-1.5">
+            套用到哪一檔 ETF
+          </label>
+          <select
+            id="modalTargetEtf"
+            class="w-full bg-white border border-[#E5E2DC] rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#B45309]/25 focus:border-[#B45309]"
+          ></select>
+        </div>
+
+        <div>
+          <label for="modalUnitLabel" class="block text-xs font-semibold text-slate-600 mb-1.5">
+            目前換算模式
+          </label>
+          <div
+            id="modalUnitLabel"
+            class="w-full bg-[#F8F7F4] border border-[#E5E2DC] rounded-xl px-3.5 py-2.5 text-sm text-slate-700 font-medium"
+          ></div>
+        </div>
+
+        <div>
+          <label for="modalInputAmount" class="block text-xs font-semibold text-slate-600 mb-1.5">
+            輸入金額（元）
+          </label>
+          <input
+            id="modalInputAmount"
+            type="number"
+            step="any"
+            min="0"
+            placeholder="例如：540"
+            class="w-full bg-white border border-[#E5E2DC] rounded-xl px-3.5 py-2.5 text-sm text-right tabular-nums text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#B45309]/25 focus:border-[#B45309]"
+          />
+          <p class="mt-2 text-xs text-slate-500">
+            換算結果（每張平均月配息）：
+            <span id="modalPreviewResult" class="font-bold text-[#B45309] tabular-nums">$0</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2.5 px-5 py-4 bg-[#F8F7F4] border-t border-[#E5E2DC]">
+        <button
+          id="cancelConvertBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl border border-[#E5E2DC] bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 transition"
+        >
+          取消
+        </button>
+        <button
+          id="applyConvertBtn"
+          type="button"
+          class="px-5 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-semibold transition"
+        >
+          確認填入
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal (No native confirm/alert) -->
+  <div
+    id="confirmModal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4"
+    role="dialog"
+    aria-modal="true"
+  >
+    <div class="w-full max-w-sm bg-white border border-[#E5E2DC] rounded-2xl shadow-xl p-5">
+      <h3 id="confirmTitle" class="text-base font-bold text-[#0F172A] mb-2">確認操作</h3>
+      <p id="confirmMessage" class="text-sm text-slate-600 mb-5"></p>
+      <div class="flex items-center justify-end gap-2.5">
+        <button
+          id="confirmCancelBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl border border-[#E5E2DC] bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 transition"
+        >
+          取消
+        </button>
+        <button
+          id="confirmOkBtn"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-white text-sm font-semibold transition"
+        >
+          確定
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'etf_dividend_calculator_v3';
+
+      const DEFAULT_ETFS = [
+        { id: '1', code: '00406A', dividend: 138, shares: 223 },
+        { id: '2', code: '0050', dividend: 133, shares: 0.8 },
+        { id: '3', code: '00713', dividend: 356, shares: 1.5 },
+        { id: '4', code: '00919', dividend: 344, shares: 12 },
+        { id: '5', code: '00929', dividend: 380, shares: 43 },
+        { id: '6', code: '00980A', dividend: 181, shares: 1 },
+        { id: '7', code: '00981A', dividend: 53, shares: 12.1 },
+        { id: '8', code: '00878', dividend: 0, shares: 0 },
+        { id: '9', code: '0056', dividend: 0, shares: 0 }
+      ];
+
+      const UNIT_LABELS = {
+        quarter: '每張季配息 (÷3 變月均)',
+        share_month: '每股月配息 (×1000 變每張)',
+        share_quarter: '每股季配息 (×1000 ÷3 變月均)',
+        year: '每張年配息 (÷12 變月均)'
+      };
+
+      let etfList = loadFromStorage();
+      let confirmActionCallback = null;
+      let toastTimer = null;
+
+      // DOM References
+      const tableBody = document.getElementById('etfTableBody');
+      const totalMonthlyEl = document.getElementById('totalMonthlyDividend');
+      const emptyState = document.getElementById('emptyState');
+      const unitModeSelect = document.getElementById('unitModeSelect');
+      const statusToast = document.getElementById('statusToast');
+
+      // Conversion modal refs
+      const convertModal = document.getElementById('convertModal');
+      const modalTargetEtf = document.getElementById('modalTargetEtf');
+      const modalUnitLabel = document.getElementById('modalUnitLabel');
+      const modalInputAmount = document.getElementById('modalInputAmount');
+      const modalPreviewResult = document.getElementById('modalPreviewResult');
+
+      // Confirm modal refs
+      const confirmModal = document.getElementById('confirmModal');
+      const confirmTitle = document.getElementById('confirmTitle');
+      const confirmMessage = document.getElementById('confirmMessage');
+
+      function cloneDefaults() {
+        return DEFAULT_ETFS.map((item) => ({ ...item, id: generateId() }));
+      }
+
+      function generateId() {
+        return 'etf_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+      }
+
+      function loadFromStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return cloneDefaults();
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return cloneDefaults();
+          return parsed.map((item) => ({
+            id: item.id || generateId(),
+            code: String(item.code ?? ''),
+            dividend: Number.isFinite(Number(item.dividend)) ? Number(item.dividend) : 0,
+            shares: Number.isFinite(Number(item.shares)) ? Number(item.shares) : 0
+          }));
+        } catch (err) {
+          console.error('Failed to load ETF list from storage:', err);
+          return cloneDefaults();
+        }
+      }
+
+      function saveToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(etfList));
+        } catch (err) {
+          console.error('Failed to save ETF list:', err);
+        }
+      }
+
+      function formatCurrency(val) {
+        const rounded = Math.round(Number(val) || 0);
+        return '$' + rounded.toLocaleString('en-US');
+      }
+
+      function showToast(msg) {
+        statusToast.textContent = msg;
+        statusToast.classList.remove('opacity-0');
+        statusToast.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          statusToast.classList.remove('opacity-100');
+          statusToast.classList.add('opacity-0');
+        }, 2200);
+      }
+
+      function calculateMonthlyTotal() {
+        return etfList.reduce((sum, item) => {
+          return sum + Math.round((Number(item.dividend) || 0) * (Number(item.shares) || 0));
+        }, 0);
+      }
+
+      function updateTotalDisplay() {
+        totalMonthlyEl.textContent = formatCurrency(calculateMonthlyTotal());
+      }
+
+      function renderTable() {
+        tableBody.innerHTML = '';
+
+        if (etfList.length === 0) {
+          emptyState.classList.remove('hidden');
+        } else {
+          emptyState.classList.add('hidden');
+        }
+
+        etfList.forEach((item) => {
+          const tr = document.createElement('tr');
+          tr.className = 'group hover:bg-[#F8F7F4]/60 transition-colors';
+          tr.dataset.id = item.id;
+
+          const rowMonthly = Math.round((Number(item.dividend) || 0) * (Number(item.shares) || 0));
+
+          tr.innerHTML = `
+            <td class="py-3 pr-4">
+              <input
+                type="text"
+                value="${escapeHtml(item.code)}"
+                placeholder="輸入代號"
+                data-field="code"
+                aria-label="ETF 代號"
+                class="inline-block w-full max-w-[116px] bg-[#FEF3C7]/75 hover:bg-[#FEF3C7] focus:bg-white border border-[#FDE68A] focus:border-[#B45309] rounded-full px-3.5 py-1.5 text-sm font-semibold text-[#B45309] tracking-wide focus:outline-none focus:ring-2 focus:ring-[#B45309]/20 transition"
+              />
+            </td>
+            <td class="py-3 px-3">
+              <input
+                type="number"
+                step="any"
+                min="0"
+                value="${item.dividend}"
+                data-field="dividend"
+                aria-label="每張平均月配息"
+                class="w-full bg-white border border-[#E5E2DC] hover:border-slate-300 focus:border-[#B45309] rounded-xl px-3.5 py-2 text-right text-sm font-medium text-[#0F172A] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#B45309]/20 transition"
+              />
+            </td>
+            <td class="py-3 px-3">
+              <input
+                type="number"
+                step="any"
+                min="0"
+                value="${item.shares}"
+                data-field="shares"
+                aria-label="張數"
+                class="w-full bg-white border border-[#E5E2DC] hover:border-slate-300 focus:border-[#B45309] rounded-xl px-3.5 py-2 text-right text-sm font-medium text-[#0F172A] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#B45309]/20 transition"
+              />
+            </td>
+            <td class="py-3 px-3 text-right">
+              <span
+                data-role="row-total"
+                class="text-sm sm:text-base font-bold text-[#B45309] tabular-nums"
+              >
+                ${formatCurrency(rowMonthly)}
+              </span>
+            </td>
+            <td class="py-3 pl-2 text-center">
+              <button
+                type="button"
+                data-action="delete"
+                aria-label="刪除此列"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 hover:text-[#0F172A] hover:bg-[#E5E2DC]/60 transition"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </td>
+          `;
+
+          tableBody.appendChild(tr);
+        });
+
+        updateTotalDisplay();
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      // Event Delegation for Table Inputs & Delete Buttons
+      tableBody.addEventListener('input', (e) => {
+        const input = e.target;
+        const tr = input.closest('tr');
+        if (!tr) return;
+        const id = tr.dataset.id;
+        const field = input.dataset.field;
+        const target = etfList.find((item) => item.id === id);
+        if (!target || !field) return;
+
+        if (field === 'code') {
+          target.code = input.value;
+        } else if (field === 'dividend' || field === 'shares') {
+          const parsed = parseFloat(input.value);
+          target[field] = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+          const rowTotalEl = tr.querySelector('[data-role="row-total"]');
+          if (rowTotalEl) {
+            rowTotalEl.textContent = formatCurrency(
+              Math.round((Number(target.dividend) || 0) * (Number(target.shares) || 0))
+            );
+          }
+          updateTotalDisplay();
+        }
+        saveToStorage();
+      });
+
+      tableBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action="delete"]');
+        if (!btn) return;
+        const tr = btn.closest('tr');
+        if (!tr) return;
+        const id = tr.dataset.id;
+        etfList = etfList.filter((item) => item.id !== id);
+        saveToStorage();
+        renderTable();
+        showToast('已移除該檔 ETF');
+      });
+
+      // Add Row
+      function addNewRow() {
+        const newItem = {
+          id: generateId(),
+          code: 'NEW',
+          dividend: 0,
+          shares: 1
+        };
+        etfList.push(newItem);
+        saveToStorage();
+        renderTable();
+        showToast('已新增一列 ETF');
+        // Focus the newly added ticker input
+        const lastRow = tableBody.lastElementChild;
+        if (lastRow) {
+          const codeInput = lastRow.querySelector('input[data-field="code"]');
+          if (codeInput) {
+            codeInput.focus();
+            codeInput.select();
+          }
+        }
+      }
+
+      document.getElementById('addRowBtn').addEventListener('click', addNewRow);
+      document.getElementById('emptyAddBtn').addEventListener('click', addNewRow);
+
+      // Export CSV
+      document.getElementById('exportCsvBtn').addEventListener('click', () => {
+        const header = ['ETF 代號', '每張平均月配息 (元)', '張數', '預估月配息 (元)'];
+        const rows = etfList.map((item) => {
+          const monthly = Math.round((Number(item.dividend) || 0) * (Number(item.shares) || 0));
+          return [item.code, item.dividend, item.shares, monthly];
+        });
+        rows.push(['合計', '', '', calculateMonthlyTotal()]);
+
+        const csvContent =
+          '\uFEFF' +
+          [header, ...rows]
+            .map((row) =>
+              row
+                .map((cell) => `"${String(cell).replace(/"/g, '""')}"`)
+                .join(',')
+            )
+            .join('\n');
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'ETF股息試算結果.csv';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        showToast('已匯出 CSV 檔案');
+      });
+
+      // Confirm Modal Helpers
+      function openConfirm(title, message, onConfirm) {
+        confirmTitle.textContent = title;
+        confirmMessage.textContent = message;
+        confirmActionCallback = onConfirm;
+        confirmModal.classList.remove('hidden');
+        confirmModal.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        confirmModal.classList.add('hidden');
+        confirmModal.classList.remove('flex');
+        confirmActionCallback = null;
+      }
+
+      document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+      document.getElementById('confirmOkBtn').addEventListener('click', () => {
+        if (typeof confirmActionCallback === 'function') {
+          confirmActionCallback();
+        }
+        closeConfirm();
+      });
+
+      // Zero All Values
+      document.getElementById('zeroValuesBtn').addEventListener('click', () => {
+        openConfirm(
+          '歸零所有數值',
+          '確定要將所有 ETF 的「每張平均月配息」與「張數」全部歸零嗎？',
+          () => {
+            etfList = etfList.map((item) => ({ ...item, dividend: 0, shares: 0 }));
+            saveToStorage();
+            renderTable();
+            showToast('已歸零所有數值');
+          }
+        );
+      });
+
+      // Restore Default List
+      document.getElementById('restoreDefaultBtn').addEventListener('click', () => {
+        openConfirm(
+          '還原預設清單',
+          '確定要還原成預設的 9 檔 ETF 清單與初始數值嗎？',
+          () => {
+            etfList = cloneDefaults();
+            saveToStorage();
+            renderTable();
+            showToast('已還原預設清單');
+          }
+        );
+      });
+
+      // Quick Conversion Modal Logic
+      function computeConvertedMonthly(amount, mode) {
+        const num = parseFloat(amount);
+        if (!Number.isFinite(num) || num < 0) return 0;
+        switch (mode) {
+          case 'quarter':
+            return Math.round(num / 3);
+          case 'share_month':
+            return Math.round(num * 1000);
+          case 'share_quarter':
+            return Math.round((num * 1000) / 3);
+          case 'year':
+            return Math.round(num / 12);
+          default:
+            return Math.round(num);
+        }
+      }
+
+      function updateModalPreview() {
+        const mode = unitModeSelect.value;
+        const result = computeConvertedMonthly(modalInputAmount.value, mode);
+        modalPreviewResult.textContent = formatCurrency(result);
+      }
+
+      function openConvertModal() {
+        if (etfList.length === 0) {
+          showToast('請先新增至少一檔 ETF');
+          return;
+        }
+        modalTargetEtf.innerHTML = '';
+        etfList.forEach((item) => {
+          const opt = document.createElement('option');
+          opt.value = item.id;
+          opt.textContent = item.code || '(未命名 ETF)';
+          modalTargetEtf.appendChild(opt);
+        });
+        modalUnitLabel.textContent = UNIT_LABELS[unitModeSelect.value] || UNIT_LABELS.quarter;
+        modalInputAmount.value = '';
+        updateModalPreview();
+        convertModal.classList.remove('hidden');
+        convertModal.classList.add('flex');
+        setTimeout(() => modalInputAmount.focus(), 50);
+      }
+
+      function closeConvertModal() {
+        convertModal.classList.add('hidden');
+        convertModal.classList.remove('flex');
+      }
+
+      document.getElementById('openConvertModalBtn').addEventListener('click', openConvertModal);
+      document.getElementById('closeConvertModalBtn').addEventListener('click', closeConvertModal);
+      document.getElementById('cancelConvertBtn').addEventListener('click', closeConvertModal);
+      modalInputAmount.addEventListener('input', updateModalPreview);
+
+      document.getElementById('applyConvertBtn').addEventListener('click', () => {
+        const targetId = modalTargetEtf.value;
+        const mode = unitModeSelect.value;
+        const converted = computeConvertedMonthly(modalInputAmount.value, mode);
+        const item = etfList.find((e) => e.id === targetId);
+        if (item) {
+          item.dividend = converted;
+          saveToStorage();
+          renderTable();
+          showToast(`已更新 ${item.code} 月均配息為 ${formatCurrency(converted)}`);
+        }
+        closeConvertModal();
+      });
+
+      // Close modals on backdrop click
+      [convertModal, confirmModal].forEach((modal) => {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+          }
+        });
+      });
+
+      // Initial render
+      renderTable();
+    })();
+  </script>
+</body>
+</html>
