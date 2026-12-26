@@ -332,8 +332,7 @@
         { id: '5', code: '00929', dividend: 380, shares: 43 },
         { id: '6', code: '00980A', dividend: 181, shares: 1 },
         { id: '7', code: '00981A', dividend: 53, shares: 12.1 },
-        { id: '8', code: '00878', dividend: 0, shares: 0 },
-        { id: '9', code: '0056', dividend: 0, shares: 0 }
+        { id: '8', code: '00878', dividend: 278, shares: 6.5 }
       ];
 
       const UNIT_LABELS = {
@@ -648,7 +647,7 @@
       document.getElementById('restoreDefaultBtn').addEventListener('click', () => {
         openConfirm(
           '還原預設清單',
-          '確定要還原成預設的 9 檔 ETF 清單與初始數值嗎？',
+          '確定要還原成預設的 ETF 清單與初始數值嗎？',
           () => {
             etfList = cloneDefaults();
             saveToStorage();
